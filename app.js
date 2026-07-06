@@ -65,15 +65,15 @@ async function load(){
     Object.keys(j.datos||{}).forEach(f=>{
       data[f]=(j.datos[f]||[]).map(c=>({a:c.a||c.artista||'',t:c.t||c.titulo||'',guardada:c.guardada||false}));
     });
-    // Sincronizar guardadas desde la Sheet — tienen prioridad sobre localStorage
+    // Sincronizar guardadas desde la Sheet — la Sheet es la fuente de verdad
+    // Primero reseteamos solo las canciones que conocemos (las que están en la Sheet)
     Object.keys(data).forEach(f=>{
       data[f].forEach(c=>{
         const ck_=k(c.a,c.t);
-        if(c.guardada) saved[ck_]=true; // si en Sheet está guardada, la marcamos
-        // No borramos las guardadas locales que no estén en Sheet (pueden ser más recientes)
+        saved[ck_]=c.guardada; // la Sheet manda, true o false
       });
     });
-    saveSaved(); // persistir el estado merged
+    saveSaved(); // persistir
     render();
   }catch{
     if(!Object.keys(data).length)data=demo();
@@ -800,14 +800,33 @@ function guardarOAuthToken(token){
 
 function actualizarBtnYTM(){
   const btn=$('btn-ytm-connect');
+  const icon=$('ytm-icon');
   if(!btn) return;
   if(oauthToken){
-    btn.textContent='✓ Conectado a YT Music';
-    btn.style.color='var(--green)';
+    // Tick verde en el icono cuando está conectado
+    btn.style.borderColor='var(--green)';
+    if(icon) icon.style.color='var(--green)';
+    btn.title='Conectado a YouTube Music';
   } else {
-    btn.textContent='Conectar YouTube Music';
-    btn.style.color='var(--orange)';
+    btn.style.borderColor='var(--border)';
+    if(icon) icon.style.color='var(--text2)';
+    btn.title='Conectar YouTube Music';
   }
+}
+
+async function forzarScraping(){
+  const btn=$('btn-refresh');
+  if(btn){btn.style.opacity='.5';btn.disabled=true;}
+  toast('Buscando canciones nuevas…');
+  try{
+    const r=await fetch(getUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'forzarScraping'})});
+    const j=await r.json();
+    if(j.ok){
+      if(j.nuevas>0){toast(`${j.nuevas} canciones nuevas`);await load();}
+      else toast('Sin novedades por ahora');
+    }else toast('No se pudo comprobar');
+  }catch{toast('Error al conectar');}
+  if(btn){btn.style.opacity='1';btn.disabled=false;}
 }
 
 function conectarYTM(){

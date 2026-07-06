@@ -19,9 +19,14 @@
       <div class="logo">nanana</div>
       <div class="logo-sub">con Leyre Guerrero en Radio 3</div>
     </div>
-    <button id="btn-ytm-connect" onclick="conectarYTM()" style="background:none;border:none;font-family:var(--mono);font-size:10px;color:var(--orange);cursor:pointer;padding:0;letter-spacing:.3px;-webkit-tap-highlight-color:transparent">
-      Conectar YouTube Music
-    </button>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+      <button id="btn-refresh" onclick="forzarScraping()" title="Buscar canciones nuevas" style="background:var(--white);border:1px solid var(--border);border-radius:20px;color:var(--text2);cursor:pointer;padding:8px 10px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button id="btn-ytm-connect" onclick="conectarYTM()" title="Conectar YouTube Music" style="background:var(--white);border:1px solid var(--border);border-radius:20px;color:var(--text2);cursor:pointer;padding:8px 10px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" id="ytm-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
