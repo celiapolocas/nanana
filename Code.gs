@@ -204,6 +204,16 @@ function obtenerOCrearSheet() {
 // API WEB APP — doGet (lee) / doPost (guarda)
 // ============================================================
 function doGet(e) {
+  // Check ligero de versión: usa la fecha de última modificación del archivo,
+  // que Drive expone sin necesidad de leer todas las filas de la Sheet.
+  // Cambia tanto si se añaden canciones nuevas como si se marca/desmarca "guardada".
+  if (e.parameter && e.parameter.accion === "version") {
+    const v = DriveApp.getFileById(SPREADSHEET_ID).getLastUpdated().getTime();
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, v: v }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   const sheet = obtenerOCrearSheet();
   const datos = sheet.getDataRange().getValues();
 

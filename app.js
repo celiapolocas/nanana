@@ -1,7 +1,7 @@
 // ── KEYS
 const YTK='AIzaSyDJX-u68MWf8cH7FKgBq8d7CXxnteMUme4';
 const LFK='196f73e700628c03e1c2f4b9d8b26c25';
-const GK='nanana_g',MK='nanana_m',YK='nanana_ytm_ids';
+const GK='nanana_g',MK='nanana_m',YK='nanana_ytm_ids',PK='nanana_pending',DK='nanana_data_cache',VK='nanana_data_version';
 
 const OAUTH_CLIENT_ID='662254971891-qufv4n7scqv3ak2u2d2caruhrg8vr54v.apps.googleusercontent.com';
 const YTM_PLAYLIST_ID='PLcE--63tphgY';
@@ -50,33 +50,67 @@ function saveMC(){localStorage.setItem(MK,JSON.stringify(mc))}
 let ytmIds={};
 function loadYtmIds(){try{ytmIds=JSON.parse(localStorage.getItem(YK)||'{}')}catch{ytmIds={}}}
 function saveYtmIds(){localStorage.setItem(YK,JSON.stringify(ytmIds))}
+// pending: { [ck_]: guardada } — guardados aún no confirmados por el servidor.
+// Mientras una clave esté aquí, es la fuente de verdad (no la Sheet).
+let pending={};
+function loadPending(){try{pending=JSON.parse(localStorage.getItem(PK)||'{}')}catch{pending={}}}
+function savePending(){localStorage.setItem(PK,JSON.stringify(pending))}
+// Recuerda qué meses/días se han abierto o cerrado manualmente, para que un
+// re-render (p.ej. por volver a la pestaña) no los vuelva a colapsar solos.
+let mesOverride={},diaOverride={};
 
 // ── SEARCH & TABS
 $$('#buscar')[0].addEventListener('input',e=>{q=e.target.value.trim();render();});
 function setTab(t,btn){tab=t;$$('.tab').forEach(x=>x.classList.remove('on'));btn.classList.add('on');render();}
 
 // ── LOAD
+function aplicarDatos(datos){
+  data={};
+  Object.keys(datos||{}).forEach(f=>{
+    data[f]=(datos[f]||[]).map(c=>({a:c.a||c.artista||'',t:c.t||c.titulo||'',guardada:c.guardada||false}));
+  });
+  // Sincronizar guardadas desde la Sheet — la Sheet es la fuente de verdad,
+  // EXCEPTO para claves con un guardado local aún sin confirmar (pending).
+  Object.keys(data).forEach(f=>{
+    data[f].forEach(c=>{
+      const ck_=k(c.a,c.t);
+      if(ck_ in pending) return; // el local manda hasta que se confirme
+      saved[ck_]=c.guardada;
+    });
+  });
+  saveSaved();
+}
+
 async function load(){
   const url=getUrl(),m=$('main');
   if(!url){m.innerHTML=ev('⚙️','Conecta tu script','Toca Ajustes y pega la URL de tu Google Apps Script.');return;}
-  m.innerHTML='<div class="ev"><div class="spin"></div><p>Cargando…</p></div>';
+  const huboCache=Object.keys(data).length>0;
+  if(!huboCache) m.innerHTML='<div class="ev"><div class="spin"></div><p>Cargando…</p></div>';
   try{
+    // 1. Check ligero: ¿ha cambiado algo desde la última vez? (barato: no lee todas las filas)
+    const vR=await fetch(url+'?accion=version&ts='+Date.now());
+    const vJ=await vR.json();
+    const versionGuardada=localStorage.getItem(VK);
+
+    if(vJ.ok && versionGuardada && String(vJ.v)===versionGuardada){
+      // Nada ha cambiado en la Sheet: usar la copia local, sin descargar el histórico entero
+      const cache=JSON.parse(localStorage.getItem(DK)||'null');
+      if(cache){
+        aplicarDatos(cache);
+        reintentarPendientes();
+        render();
+        return;
+      }
+    }
+
+    // 2. Ha cambiado (o no había caché): descarga completa
     const r=await fetch(url+'?ts='+Date.now());
     const j=await r.json();
     if(!j.ok)throw 0;
-    data={};
-    Object.keys(j.datos||{}).forEach(f=>{
-      data[f]=(j.datos[f]||[]).map(c=>({a:c.a||c.artista||'',t:c.t||c.titulo||'',guardada:c.guardada||false}));
-    });
-    // Sincronizar guardadas desde la Sheet — la Sheet es la fuente de verdad
-    // Primero reseteamos solo las canciones que conocemos (las que están en la Sheet)
-    Object.keys(data).forEach(f=>{
-      data[f].forEach(c=>{
-        const ck_=k(c.a,c.t);
-        saved[ck_]=c.guardada; // la Sheet manda, true o false
-      });
-    });
-    saveSaved(); // persistir
+    aplicarDatos(j.datos);
+    localStorage.setItem(DK,JSON.stringify(j.datos));
+    if(vJ.ok) localStorage.setItem(VK,String(vJ.v));
+    reintentarPendientes();
     render();
   }catch{
     if(!Object.keys(data).length)data=demo();
@@ -248,7 +282,7 @@ function renderProgramas(){
   m.innerHTML=Object.keys(porMes).sort((a,b)=>b.localeCompare(a)).map(mk_=>{
     const[y,mm]=mk_.split('-');
     const esActual=mk_===mesActual;
-    const col=!esActual&&!q;
+    const col=mk_ in mesOverride?!mesOverride[mk_]:(!esActual&&!q);
     const dias=porMes[mk_];
     const totalC=dias.reduce((s,f)=>s+filtQ(data[f]||[]).length,0);
     if(q&&totalC===0)return'';
@@ -266,7 +300,7 @@ function renderProgramas(){
         ${dias.map(f=>{
           const cans=filtQ(data[f]||[]);
           if(!cans.length)return'';
-          const colD=f!==hoyF&&!q;
+          const colD=f in diaOverride?!diaOverride[f]:(f!==hoyF&&!q);
           return`<div class="dg${colD?' col':''}" id="g-${f}">
             <div class="dh" onclick="toggleDia('${f}')">
               <div>
@@ -287,15 +321,15 @@ function renderProgramas(){
 
 function toggleMes(mk_){
   const el=$('mg-'+mk_);if(!el)return;
-  el.classList.toggle('col');
-  const b=el.querySelector('.mbody');
-  if(b)b.style.display=el.classList.contains('col')?'none':'';
+  const estaColapsado=el.classList.contains('col');
+  mesOverride[mk_]=estaColapsado; // guardamos el nuevo estado deseado: true=abierto
+  render();
 }
 function toggleDia(f){
   const el=$('g-'+f);if(!el)return;
-  el.classList.toggle('col');
-  const b=el.querySelector('.dbody');
-  if(b)b.style.display=el.classList.contains('col')?'none':'';
+  const estaColapsado=el.classList.contains('col');
+  diaOverride[f]=estaColapsado; // true=abierto
+  render();
 }
 
 // ── CANCIONES (carga progresiva)
@@ -802,23 +836,31 @@ function guardarOAuthToken(token){
 }
 
 function actualizarBtnYTM(){
-  const btn=$('btn-ytm-connect');
-  const icon=$('ytm-icon');
-  if(!btn) return;
+  const label=$('menu-ytm-label');
+  const check=$('menu-ytm-check');
+  if(!label) return;
   if(oauthToken){
-    // Tick verde en el icono cuando está conectado
-    btn.style.borderColor='var(--green)';
-    if(icon) icon.style.color='var(--green)';
-    btn.title='Conectado a YouTube Music';
+    label.textContent='YouTube Music conectada';
+    if(check) check.style.display='inline-block';
   } else {
-    btn.style.borderColor='var(--border)';
-    if(icon) icon.style.color='var(--text2)';
-    btn.title='Conectar YouTube Music';
+    label.textContent='Conectar YouTube Music';
+    if(check) check.style.display='none';
   }
 }
 
+function toggleMenu(e){
+  e.stopPropagation();
+  $('menu-dropdown').classList.toggle('on');
+}
+document.addEventListener('click',(e)=>{
+  const dd=$('menu-dropdown');
+  if(dd&&dd.classList.contains('on')&&!dd.contains(e.target)&&!e.target.closest('#btn-menu')){
+    dd.classList.remove('on');
+  }
+});
+
 async function forzarScraping(){
-  const btn=$('btn-refresh');
+  const btn=$('menu-refresh');
   if(btn){btn.style.opacity='.5';btn.disabled=true;}
   toast('Buscando canciones nuevas…');
   try{
@@ -830,6 +872,7 @@ async function forzarScraping(){
     }else toast('No se pudo comprobar');
   }catch{toast('Error al conectar');}
   if(btn){btn.style.opacity='1';btn.disabled=false;}
+  const dd=$('menu-dropdown');if(dd)dd.classList.remove('on');
 }
 
 function conectarYTM(){
@@ -962,6 +1005,7 @@ async function removeFromYTMPlaylist(artista, titulo, ck_){
 // ── GUARDAR
 function toggleSave(a,t){
   const ck_=k(a,t);saved[ck_]=!saved[ck_];saveSaved();
+  pending[ck_]=saved[ck_];savePending(); // pendiente hasta que el servidor confirme
   if(saved[ck_]){
     toast('♥ Guardada');
     // Añadir a playlist de YT Music en background
@@ -978,10 +1022,27 @@ function toggleSave(a,t){
       if(ok){delete ytmIds[ck_];saveYtmIds();}
     });
   }
-  sync(a,t,saved[ck_]);updHearts();render();
+  sync(a,t,saved[ck_],ck_);updHearts();render();
 }
 function toggleSaveNow(){if(now)toggleSave(now.a,now.t);}
-async function sync(a,t,g){const url=getUrl();if(!url)return;try{await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'guardar',artista:a,titulo:t,guardada:g})});}catch{}}
+async function sync(a,t,g,ck_){
+  const url=getUrl();if(!url)return;
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'guardar',artista:a,titulo:t,guardada:g})});
+    const j=await r.json();
+    if(j.ok && ck_ && pending[ck_]===g){
+      delete pending[ck_];savePending(); // confirmado por el servidor
+    }
+  }catch{} // si falla, se queda en pending y se reintenta en el próximo load()
+}
+// Reintenta enviar los guardados que quedaron sin confirmar (p.ej. por cierre
+// de la app, conexión caída, o recarga antes de que respondiera el servidor)
+async function reintentarPendientes(){
+  for(const ck_ of Object.keys(pending)){
+    const [a,t]=ck_.split('||');
+    await sync(a,t,pending[ck_],ck_);
+  }
+}
 
 // ── HELPERS
 function filtQ(arr){if(!q)return arr;const lq=q.toLowerCase();return arr.filter(c=>c.a.toLowerCase().includes(lq)||c.t.toLowerCase().includes(lq));}
@@ -1023,5 +1084,5 @@ function irGuardadas(){setTab('favoritos',$$('.tab')[3]);}
 // ── INIT
 checkOAuthCallback();
 cargarOAuthToken();
-loadSaved();loadMC();loadYtmIds();load();
+loadSaved();loadMC();loadYtmIds();loadPending();load();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
