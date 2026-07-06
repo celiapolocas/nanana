@@ -65,6 +65,15 @@ async function load(){
     Object.keys(j.datos||{}).forEach(f=>{
       data[f]=(j.datos[f]||[]).map(c=>({a:c.a||c.artista||'',t:c.t||c.titulo||'',guardada:c.guardada||false}));
     });
+    // Sincronizar guardadas desde la Sheet — tienen prioridad sobre localStorage
+    Object.keys(data).forEach(f=>{
+      data[f].forEach(c=>{
+        const ck_=k(c.a,c.t);
+        if(c.guardada) saved[ck_]=true; // si en Sheet está guardada, la marcamos
+        // No borramos las guardadas locales que no estén en Sheet (pueden ser más recientes)
+      });
+    });
+    saveSaved(); // persistir el estado merged
     render();
   }catch{
     if(!Object.keys(data).length)data=demo();
