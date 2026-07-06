@@ -1,7 +1,7 @@
 // ── KEYS
 const YTK='AIzaSyDJX-u68MWf8cH7FKgBq8d7CXxnteMUme4';
 const LFK='196f73e700628c03e1c2f4b9d8b26c25';
-const GK='nanana_g',MK='nanana_m';
+const GK='nanana_g',MK='nanana_m',YK='nanana_ytm_ids';
 
 const OAUTH_CLIENT_ID='662254971891-qufv4n7scqv3ak2u2d2caruhrg8vr54v.apps.googleusercontent.com';
 const YTM_PLAYLIST_ID='PLcE--63tphgY';
@@ -47,6 +47,9 @@ function loadSaved(){try{saved=JSON.parse(localStorage.getItem(GK)||'{}')}catch{
 function saveSaved(){localStorage.setItem(GK,JSON.stringify(saved))}
 function loadMC(){try{mc=JSON.parse(localStorage.getItem(MK)||'{}')}catch{mc={}}}
 function saveMC(){localStorage.setItem(MK,JSON.stringify(mc))}
+let ytmIds={};
+function loadYtmIds(){try{ytmIds=JSON.parse(localStorage.getItem(YK)||'{}')}catch{ytmIds={}}}
+function saveYtmIds(){localStorage.setItem(YK,JSON.stringify(ytmIds))}
 
 // ── SEARCH & TABS
 $$('#buscar')[0].addEventListener('input',e=>{q=e.target.value.trim();render();});
@@ -902,10 +905,56 @@ async function addToYTMPlaylist(artista, titulo){
     }
 
     if(!addR.ok) throw new Error('Error '+addR.status);
-    return true;
+    return videoId;
 
   }catch(e){
     console.error('YTM playlist error:',e);
+    return null;
+  }
+}
+
+async function removeFromYTMPlaylist(artista, titulo, ck_){
+  if(!oauthToken) return false;
+  try{
+    let videoId=ytmIds[ck_];
+
+    // Si no lo tenemos guardado (canción marcada antes de este cambio), lo re-buscamos
+    if(!videoId){
+      const qe=encodeURIComponent(artista+' '+titulo);
+      const searchR=await fetch(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${qe}&type=video&maxResults=1&key=${YTK}`
+      );
+      const searchJ=await searchR.json();
+      videoId=searchJ.items?.[0]?.id?.videoId;
+    }
+    if(!videoId) return false;
+
+    // Buscar el playlistItem.id correspondiente a ese vídeo en la playlist
+    const listR=await fetch(
+      `https://www.googleapis.com/youtube/v3/playlistItems?part=id&playlistId=${YTM_PLAYLIST_ID}&videoId=${videoId}&key=${YTK}`,
+      { headers:{ 'Authorization':'Bearer '+oauthToken } }
+    );
+    const listJ=await listR.json();
+    const itemId=listJ.items?.[0]?.id;
+    if(!itemId) return false;
+
+    const delR=await fetch(
+      `https://www.googleapis.com/youtube/v3/playlistItems?id=${itemId}`,
+      { method:'DELETE', headers:{ 'Authorization':'Bearer '+oauthToken } }
+    );
+
+    if(delR.status===401){
+      oauthToken=null;
+      localStorage.removeItem(OAUTH_KEY);
+      actualizarBtnYTM();
+      toast('Sesión expirada, reconecta YT Music');
+      return false;
+    }
+
+    return delR.ok || delR.status===204;
+
+  }catch(e){
+    console.error('YTM remove error:',e);
     return false;
   }
 }
@@ -916,11 +965,18 @@ function toggleSave(a,t){
   if(saved[ck_]){
     toast('♥ Guardada');
     // Añadir a playlist de YT Music en background
-    addToYTMPlaylist(a,t).then(ok=>{
-      if(ok) toast('♥ Guardada y añadida a YT Music');
+    addToYTMPlaylist(a,t).then(videoId=>{
+      if(videoId){
+        ytmIds[ck_]=videoId;saveYtmIds();
+        toast('♥ Guardada y añadida a YT Music');
+      }
     });
   } else {
     toast('Eliminada de favoritos');
+    // Quitar de la playlist de YT Music en background
+    removeFromYTMPlaylist(a,t,ck_).then(ok=>{
+      if(ok){delete ytmIds[ck_];saveYtmIds();}
+    });
   }
   sync(a,t,saved[ck_]);updHearts();render();
 }
@@ -967,5 +1023,5 @@ function irGuardadas(){setTab('favoritos',$$('.tab')[3]);}
 // ── INIT
 checkOAuthCallback();
 cargarOAuthToken();
-loadSaved();loadMC();load();
+loadSaved();loadMC();loadYtmIds();load();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
