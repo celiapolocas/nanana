@@ -902,6 +902,30 @@ function checkOAuthCallback(){
   }
 }
 
+// Busca una canción dentro de la playlist de YT Music por título (no por
+// videoId), recorriendo sus páginas. Sirve para: evitar duplicados al añadir,
+// y para encontrar el item a borrar aunque no tengamos su videoId guardado.
+async function buscarEnPlaylist_(artista, titulo){
+  const a_=artista.toLowerCase().trim(), t_=titulo.toLowerCase().trim();
+  let pageToken='';
+  for(let i=0;i<5;i++){ // hasta 250 canciones de margen
+    const r=await fetch(
+      `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${YTM_PLAYLIST_ID}&maxResults=50${pageToken?'&pageToken='+pageToken:''}&key=${YTK}`,
+      { headers:{ 'Authorization':'Bearer '+oauthToken } }
+    );
+    const j=await r.json();
+    if(!j.items) break;
+    const found=j.items.find(it=>{
+      const tit=(it.snippet?.title||'').toLowerCase();
+      return tit.includes(a_.slice(0,20)) && tit.includes(t_.slice(0,20));
+    });
+    if(found) return { itemId: found.id, videoId: found.snippet.resourceId.videoId };
+    pageToken=j.nextPageToken;
+    if(!pageToken) break;
+  }
+  return null;
+}
+
 async function addToYTMPlaylist(artista, titulo){
   if(!oauthToken){
     // Preguntar si quiere conectar
@@ -911,6 +935,10 @@ async function addToYTMPlaylist(artista, titulo){
     return false;
   }
   try{
+    // 0. ¿Ya está en la playlist? — evita añadirla dos veces
+    const existente=await buscarEnPlaylist_(artista,titulo);
+    if(existente) return existente.videoId;
+
     // 1. Buscar el vídeo en YouTube
     const qe=encodeURIComponent(artista+' '+titulo);
     const searchR=await fetch(
@@ -959,26 +987,23 @@ async function addToYTMPlaylist(artista, titulo){
 async function removeFromYTMPlaylist(artista, titulo, ck_){
   if(!oauthToken) return false;
   try{
+    let itemId=null;
     let videoId=ytmIds[ck_];
 
-    // Si no lo tenemos guardado (canción marcada antes de este cambio), lo re-buscamos
-    if(!videoId){
-      const qe=encodeURIComponent(artista+' '+titulo);
-      const searchR=await fetch(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${qe}&type=video&maxResults=1&key=${YTK}`
+    if(videoId){
+      const listR=await fetch(
+        `https://www.googleapis.com/youtube/v3/playlistItems?part=id&playlistId=${YTM_PLAYLIST_ID}&videoId=${videoId}&key=${YTK}`,
+        { headers:{ 'Authorization':'Bearer '+oauthToken } }
       );
-      const searchJ=await searchR.json();
-      videoId=searchJ.items?.[0]?.id?.videoId;
+      const listJ=await listR.json();
+      itemId=listJ.items?.[0]?.id;
     }
-    if(!videoId) return false;
 
-    // Buscar el playlistItem.id correspondiente a ese vídeo en la playlist
-    const listR=await fetch(
-      `https://www.googleapis.com/youtube/v3/playlistItems?part=id&playlistId=${YTM_PLAYLIST_ID}&videoId=${videoId}&key=${YTK}`,
-      { headers:{ 'Authorization':'Bearer '+oauthToken } }
-    );
-    const listJ=await listR.json();
-    const itemId=listJ.items?.[0]?.id;
+    // Si no lo teníamos guardado (o el videoId ya no coincide), buscamos por título
+    if(!itemId){
+      const encontrado=await buscarEnPlaylist_(artista,titulo);
+      if(encontrado) itemId=encontrado.itemId;
+    }
     if(!itemId) return false;
 
     const delR=await fetch(
