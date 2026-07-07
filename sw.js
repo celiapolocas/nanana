@@ -1,5 +1,5 @@
 // Service Worker para nanana PWA
-const CACHE = 'nanana-v13';
+const CACHE = 'nanana-v14';
 const ASSETS = ['/nanana/', '/nanana/index.html', '/nanana/manifest.json', '/nanana/styles.css', '/nanana/app.js'];
 
 self.addEventListener('install', e => {

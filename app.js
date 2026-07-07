@@ -864,7 +864,7 @@ async function forzarScraping(){
   if(btn){btn.style.opacity='.5';btn.disabled=true;}
   toast('Buscando canciones nuevas…');
   try{
-    const r=await fetch(getUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'forzarScraping'})});
+    const r=await fetch(getUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion:'forzarScraping'})});
     const j=await r.json();
     if(j.ok){
       if(j.nuevas>0){toast(`${j.nuevas} canciones nuevas`);await load();}
@@ -1028,7 +1028,7 @@ function toggleSaveNow(){if(now)toggleSave(now.a,now.t);}
 async function sync(a,t,g,ck_){
   const url=getUrl();if(!url)return;
   try{
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'guardar',artista:a,titulo:t,guardada:g})});
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion:'guardar',artista:a,titulo:t,guardada:g})});
     const j=await r.json();
     if(j.ok && ck_ && pending[ck_]===g){
       delete pending[ck_];savePending(); // confirmado por el servidor
