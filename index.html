@@ -1,139 +1,168 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#173d32">
-  <meta name="description" content="Tu refugio cozy de lectura navideña.">
-  <title>Navireads 🎄</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#EDEAE3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<title>nanana</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="snow" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <a class="brand" href="#">
-      <span class="brand-icon">🎄</span>
-      <span>navi<span>reads</span></span>
-    </a>
-    <div class="top-actions">
-      <span class="date-pill">19–31 DIC · 2026</span>
-      <button class="icon-btn" id="exportBtn" title="Exportar progreso">↗</button>
+<header>
+  <div class="header-top">
+    <div>
+      <div class="logo">nanana</div>
+      <div class="logo-sub">con Leyre Guerrero en Radio 3</div>
     </div>
-  </header>
-
-  <main>
-    <section class="progress-panel" aria-label="Tu reto de lectura">
-      <div class="progress-heading">
-        <div>
-          <p class="eyebrow">✦ TU RETO NAVIDEÑO ✦</p>
-          <h1>Tu diciembre lector</h1>
-          <p class="progress-intro">Cada libro cuenta. Cada historia es un pequeño regalo.</p>
-        </div>
-        <div class="progress-number">
-          <strong id="finishedCount">0</strong>
-          <span>/ 13 libros</span>
-        </div>
+    <div class="menu-wrap" style="margin-top:6px">
+      <button id="btn-menu" class="btn-cfg btn-icon" onclick="toggleMenu(event)" title="Opciones">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+      </button>
+      <div id="menu-dropdown" class="menu-dropdown">
+        <button class="menu-item" id="menu-refresh" onclick="forzarScraping()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Buscar canciones nuevas</span>
+        </button>
+        <button class="menu-item" id="menu-ytm" onclick="conectarYTM()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+          <span id="menu-ytm-label">Conectar YouTube Music</span>
+          <svg id="menu-ytm-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="3" style="display:none;margin-left:auto"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
       </div>
+    </div>
+  </div>
+</header>
 
-      <div class="progress-track">
-        <div id="progressBar" class="progress-fill"></div>
-      </div>
 
-      <div class="milestones">
-        <div class="milestone"><span>🕯️</span><strong>7</strong><small>Reto conseguido</small></div>
-        <div class="milestone"><span>⭐</span><strong>9</strong><small>Extraordinario</small></div>
-        <div class="milestone"><span>🎁</span><strong>13</strong><small>Legendario</small></div>
-      </div>
-      <p class="progress-message" id="progressMessage">Tu próxima historia te está esperando. ☕</p>
-    </section>
+<div class="sw">
+  <svg class="si" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+  <input id="buscar" type="search" placeholder="Artista, canción, año de lanzamiento…" autocomplete="off" autocorrect="off">
+</div>
 
-    <section class="stats-grid">
-      <article class="stat-card"><span>📚</span><strong id="statFinished">0</strong><small>Terminados</small></article>
-      <article class="stat-card"><span>📄</span><strong id="statPages">0</strong><small>Páginas estimadas</small></article>
-      <article class="stat-card"><span>☕</span><strong id="statActive">0</strong><small>Leyendo</small></article>
-      <article class="stat-card"><span>🍂</span><strong id="statDnf">0</strong><small>DNF</small></article>
-    </section>
+<div class="tabs">
+  <button class="tab on" onclick="setTab('hoy',this)">Hoy</button>
+  <button class="tab" onclick="setTab('programas',this)">Programas</button>
+  <button class="tab" onclick="setTab('canciones',this)">Canciones</button>
+  <button class="tab" onclick="setTab('favoritos',this)">Guardadas</button>
+</div>
 
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">YOUR LITTLE WINTER READING CLUB</p>
-        <h2>Make yourself<br><em>cozy.</em></h2>
-        <p class="hero-sub">Una mantita, algo calentito y una buena historia. Tu pequeño refugio de lectura para estas fiestas.</p>
-        <a class="primary-btn" href="#library">Explorar biblioteca <span>↓</span></a>
-      </div>
-      <div class="hero-art">
-        <div class="moon">✦</div>
-        <div class="cabin">🏡</div>
-        <div class="tree tree-one">🎄</div>
-        <div class="tree tree-two">🌲</div>
-        <div class="mug">☕</div>
-        <div class="book-stack">📚</div>
-        <span class="art-caption">slow days · good books</span>
-      </div>
-    </section>
+<main id="main"></main>
 
-    <section class="current-section" id="currentSection">
-      <div class="section-heading">
-        <div><p class="eyebrow">AHORA MISMO</p><h2>Tu lectura calentita</h2></div>
-        <span class="tiny-label">📍 EN PROCESO</span>
-      </div>
-      <div id="currentBook" class="current-empty">
-        <span>🧣</span>
-        <div><strong>Tu sillón de lectura está esperando</strong><p>Elige un libro de la biblioteca para empezar.</p></div>
-        <a href="#library">Ver libros ↓</a>
-      </div>
-    </section>
+<!-- MINI PLAYER CLARO -->
+<div id="mp">
+  <div class="mp-row" onclick="openFP()">
+    <div class="mp-art" id="mp-art">🎵</div>
+    <div class="mp-nfo">
+      <div class="mp-tit" id="mp-tit">—</div>
+      <div class="mp-art_" id="mp-art_">—</div>
+    </div>
+    <div class="mp-ctrls">
+      <button class="mpc hrt" id="mp-hrt" onclick="event.stopPropagation();toggleSaveNow()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="mp-hrt-svg"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+      <button class="mpc" onclick="event.stopPropagation();prev()">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><polygon points="19,20 9,12 19,4"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </button>
+      <button class="mpc pri" onclick="event.stopPropagation();togglePP()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" id="mp-ico"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+      <button class="mpc" onclick="event.stopPropagation();next()">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/><line x1="19" y1="4" x2="19" y2="20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </button>
+      <a class="mpc ytm" id="mp-ytl" href="#" target="_blank" onclick="event.stopPropagation()" title="Abrir en YouTube Music">
+        <!-- YouTube Music icon SVG -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
+      </a>
+      <button class="mp-x" onclick="event.stopPropagation();closePlayer()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+  <div>
+    <div class="mp-bar" id="mp-bar" onmousedown="startSeek(event,'mp-bar')" ontouchstart="startSeek(event,'mp-bar')">
+      <div class="mp-bar-fill" id="mp-bf"></div>
+    </div>
+    <div class="mp-times">
+      <span class="mp-t" id="mp-tc">0:00</span>
+      <span class="mp-t" id="mp-tt">—</span>
+    </div>
+  </div>
+</div>
 
-    <section class="library-section" id="library">
-      <div class="section-heading">
-        <div><p class="eyebrow">THE WINTER LIBRARY</p><h2>La biblioteca</h2></div>
-        <span class="book-total" id="bookTotal">31 historias</span>
-      </div>
+<!-- FULLSCREEN -->
+<div id="fp">
+  <!-- TOP: minimizar izq | guardar + YT Music der -->
+  <div class="fp-top">
+    <div class="fp-left">
+      <button class="fp-down" onclick="closeFP()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <span class="fp-label">Reproduciendo</span>
+    </div>
+    <div class="fp-right">
+      <button class="fp-hrt-btn" id="fp-hrt" onclick="toggleSaveNow()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="fp-hrt-svg"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+      <a class="fp-ytm-btn" id="fp-ytl" href="#" target="_blank" onclick="event.stopPropagation()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
+        YT Music
+      </a>
+    </div>
+  </div>
 
-      <div class="library-tools">
-        <label class="search-box">
-          <span>⌕</span>
-          <input id="searchInput" type="search" placeholder="Buscar título o autor…">
-        </label>
-        <div class="filters" id="filters">
-          <button class="filter active" data-filter="all">Todos</button>
-          <button class="filter" data-filter="to-read">Por leer</button>
-          <button class="filter" data-filter="reading">Leyendo</button>
-          <button class="filter" data-filter="finished">Terminados</button>
-          <button class="filter" data-filter="dnf">DNF</button>
-        </div>
-      </div>
+  <div class="fp-art-w">
+    <div class="fp-art" id="fp-art"><span class="fp-art-ph">🎵</span></div>
+  </div>
 
-      <div class="book-grid" id="bookGrid" aria-live="polite"></div>
-    </section>
+  <div class="fp-nfo">
+    <div class="fp-tit" id="fp-tit">—</div>
+    <div class="fp-art_" id="fp-art_">—</div>
+    <div class="fp-meta" id="fp-meta"></div>
+    <div class="fp-chips" id="fp-chips"></div>
+  </div>
 
-    <section class="closing-note">
-      <span>❄️</span>
-      <p>Recuerda: esto no es una carrera.<br><strong>El mejor reto es disfrutar de cada historia.</strong></p>
-      <span>🍪</span>
-    </section>
-  </main>
+  <div class="fp-prog-w">
+    <div class="fp-btrack" id="fp-bar" onmousedown="startSeek(event,'fp-bar')" ontouchstart="startSeek(event,'fp-bar')">
+      <div class="fp-bfill" id="fp-bf"></div>
+    </div>
+    <div class="fp-times">
+      <span class="fp-t" id="fp-tc">0:00</span>
+      <span class="fp-t" id="fp-tt">—</span>
+    </div>
+  </div>
 
-  <footer>
-    <span>Made with ☕ & a little Christmas magic</span>
-    <strong>navireads ✦ 2026</strong>
-  </footer>
+  <div class="fp-ctrls">
+    <button class="fpc" onclick="prev()">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><polygon points="19,20 9,12 19,4"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="fpc pri" onclick="togglePP()">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="white" id="fp-ico"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <button class="fpc" onclick="next()">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/><line x1="19" y1="4" x2="19" y2="20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </button>
+  </div>
 
-  <dialog id="bookDialog">
-    <button class="dialog-close" id="closeDialog" aria-label="Cerrar">×</button>
-    <div id="dialogContent"></div>
-  </dialog>
+  <div class="fp-lyr">
+    <div class="lyr-ey">Letra</div>
+    <div id="fp-lyr-txt"><span class="lyr-mut">Toca play para cargar la letra</span></div>
+  </div>
 
-  <dialog id="celebrationDialog" class="celebration-dialog">
-    <button class="dialog-close" id="closeCelebration" aria-label="Cerrar">×</button>
-    <div id="celebrationContent"></div>
-  </dialog>
+  <div class="fp-next">
+    <div class="fp-next-ey" id="fp-next-ey">A continuación</div>
+    <div id="fp-next-list"></div>
+  </div>
+</div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js"></script>
+<div id="toast"></div>
+<div id="ytf" style="position:fixed;width:1px;height:1px;opacity:0;bottom:0;left:0;pointer-events:none;overflow:hidden"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script src="app.js"></script>
 </body>
 </html>
